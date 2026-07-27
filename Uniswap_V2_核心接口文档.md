@@ -257,8 +257,8 @@ liquidity = numerator / denominator
 | 函数 | 说明 |
 |------|------|
 | `quote(amountA, reserveA, reserveB) → amountB` | 按比例折算，`amountB = amountA * reserveB / reserveA` |
-| `getAmountOut(amountIn, reserveIn, reserveOut) → amountOut` | 单跳输出（含 0.3% 手续费） |
-| `getAmountIn(amountOut, reserveIn, reserveOut) → amountIn` | 单跳所需输入 |
+| `getAmountOut(amountIn, reserveIn, reserveOut) → amountOut` | 输入确定，查询输出，单跳输出（含 0.3% 手续费） |
+| `getAmountIn(amountOut, reserveIn, reserveOut) → amountIn` | 输出确定，查询输入，单跳所需输入 |
 | `getAmountsOut(amountIn, path[]) → amounts[]` | 多跳路径正向计算 |
 | `getAmountsIn(amountOut, path[]) → amounts[]` | 多跳路径反向计算 |
 
@@ -301,8 +301,8 @@ pair = address(uint(keccak256(abi.encodePacked(
 | 函数 | 公式 | 说明 |
 |------|------|------|
 | `quote(amountA, reserveA, reserveB) → amountB` | `amountA * reserveB / reserveA` | 等比例折算，用于添加流动性时算最优配比 |
-| `getAmountOut(amountIn, reserveIn, reserveOut) → amountOut` | `(amountIn * 997 * reserveOut) / (reserveIn * 1000 + amountIn * 997)` | 含 0.3% 手续费 |
-| `getAmountIn(amountOut, reserveIn, reserveOut) → amountIn` | `(reserveIn * amountOut * 1000) / ((reserveOut - amountOut) * 997) + 1` | 反向计算所需输入（+1 向上取整） |
+| `getAmountOut(amountIn, reserveIn, reserveOut) → amountOut` | `(amountIn * 997 * reserveOut) / (reserveIn * 1000 + amountIn * 997)` | 输入确定，查询输出，含 0.3% 手续费 |
+| `getAmountIn(amountOut, reserveIn, reserveOut) → amountIn` | `(reserveIn * amountOut * 1000) / ((reserveOut - amountOut) * 997) + 1` | 输出确定，查询输入 ，反向计算所需输入（+1 向上取整） |
 
 ### 4.3 多跳路径计算
 

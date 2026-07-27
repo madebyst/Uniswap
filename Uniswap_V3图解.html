@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Uniswap V3 核心知识图解</title>
+<style>
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: #fcfcfd;
+    color: #2C2C2A;
+    margin: 0;
+    padding: 32px 20px 64px;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 22px; text-align: center; margin: 0 0 6px; }
+  .sub { text-align: center; color: #5F5E5A; font-size: 13px; margin-bottom: 32px; }
+  .card {
+    background: #fff;
+    border: 1px solid #e5e5e0;
+    border-radius: 12px;
+    padding: 20px 18px 16px;
+    margin-bottom: 24px;
+  }
+  .card h2 { font-size: 16px; margin: 0 0 4px; color: #2C2C2A; }
+  .tag { display:inline-block; font-size:11px; color:#0C447C; background:#E6F1FB; border-radius:4px; padding:1px 7px; margin-left:8px; vertical-align:middle; }
+  .cap { font-size: 13px; color: #374151; margin: 10px 0 0; }
+  .svg { width: 100%; display: block; }
+  .hint { font-size: 12px; color: #5F5E5A; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Uniswap V3 核心知识</h1>
+  <div class="sub">配套文档：V3核心知识</div>
+
+  <!-- 图1 Q1 集中流动性 -->
+  <div class="card">
+    <h2>图 1 · 集中流动性 vs V2 全区间<span class="tag">Q1</span></h2>
+    <svg class="svg" viewBox="0 0 680 340" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, 'Segoe UI', Roboto, sans-serif">
+      <rect width="680" height="340" fill="#fcfcfd"/>
+      <text x="340" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#2C2C2A">同样 TVL，V3 在当前价附近深度远超 V2</text>
+      <line x1="60" y1="270" x2="620" y2="270" stroke="#888780" stroke-width="1.5"/>
+      <line x1="60" y1="70" x2="60" y2="270" stroke="#888780" stroke-width="1.5"/>
+      <text x="620" y="290" text-anchor="end" font-size="11" fill="#5F5E5A">价格（log） →</text>
+      <text x="54" y="80" text-anchor="end" font-size="11" fill="#5F5E5A">深度</text>
+      <rect x="60" y="248" width="560" height="20" fill="#D3D1C7" stroke="#888780" stroke-width="0.5"/>
+      <text x="150" y="262" font-size="11" fill="#5F5E5A">V2：资金摊到 (0,∞)，处处浅</text>
+      <rect x="280" y="90" width="120" height="180" fill="#B5D4F4" stroke="#378ADD" stroke-width="1.5"/>
+      <text x="340" y="84" text-anchor="middle" font-size="12" font-weight="700" fill="#0C447C">V3：集中在 [Pa, Pb]</text>
+      <line x1="340" y1="70" x2="340" y2="270" stroke="#D85A30" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="340" y="64" text-anchor="middle" font-size="11" font-weight="700" fill="#993C1D">当前价</text>
+      <text x="280" y="285" text-anchor="middle" font-size="11" fill="#5F5E5A">Pa</text>
+      <text x="400" y="285" text-anchor="middle" font-size="11" fill="#5F5E5A">Pb</text>
+      <text x="515" y="180" text-anchor="middle" font-size="11" fill="#5F5E5A">区间外：0 流动性</text>
+      <text x="340" y="318" text-anchor="middle" font-size="11" fill="#5F5E5A">深度大 → 滑点小、LP 手续费更多</text>
+    </svg>
+    <p class="cap">V2 把资金摊到全区间（灰色，处处浅）；V3 让 LP 选 [Pa,Pb]，资金只放这里（蓝条，深）。区间外 V3 流动性为 0。</p>
+  </div>
+
+  <!-- 图2 Q4 连续 vs 离散 -->
+  <div class="card">
+    <h2>图 2 · 连续 vs 离散：为什么要把价格切成 tick<span class="tag">Q4</span></h2>
+    <svg class="svg" viewBox="0 0 680 300" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, 'Segoe UI', Roboto, sans-serif">
+      <rect width="680" height="300" fill="#fcfcfd"/>
+      <text x="60" y="44" font-size="13" font-weight="700" fill="#0C447C">① 连续（V2 的世界）</text>
+      <line x1="80" y1="76" x2="600" y2="76" stroke="#378ADD" stroke-width="2.5"/>
+      <text x="80" y="100" font-size="11" fill="#374151">价格是连续实数：0.0001, 0.0001001, 0.0001002… 无穷个点</text>
+      <text x="80" y="116" font-size="11" fill="#993C1D">→ 存不下（无穷）、没法指定"区间边界"（在哪切？）</text>
+      <text x="340" y="148" text-anchor="middle" font-size="13" font-weight="700" fill="#5F5E5A">离散化 ↓ 切成有限个点</text>
+      <text x="60" y="184" font-size="13" font-weight="700" fill="#712B13">② 离散（V3 的世界：tick）</text>
+      <line x1="80" y1="216" x2="600" y2="216" stroke="#D85A30" stroke-width="1.5"/>
+      <g stroke="#D85A30" stroke-width="1.5">
+        <line x1="120" y1="208" x2="120" y2="224"/>
+        <line x1="200" y1="208" x2="200" y2="224"/>
+        <line x1="280" y1="208" x2="280" y2="224"/>
+        <line x1="360" y1="204" x2="360" y2="228" stroke-width="2.5"/>
+        <line x1="440" y1="208" x2="440" y2="224"/>
+        <line x1="520" y1="208" x2="520" y2="224"/>
+        <line x1="600" y1="208" x2="600" y2="224"/>
+      </g>
+      <g font-size="11" fill="#5F5E5A" text-anchor="middle">
+        <text x="120" y="242">tick=-3</text>
+        <text x="200" y="242">-2</text>
+        <text x="280" y="242">-1</text>
+        <text x="360" y="242" fill="#993C1D" font-weight="700">0</text>
+        <text x="440" y="242">1</text>
+        <text x="520" y="242">2</text>
+        <text x="600" y="242">3</text>
+      </g>
+      <text x="80" y="272" font-size="11" fill="#27500A">→ 可存 mapping(int24 => TickInfo)、可指定区间 [tickLower, tickUpper]</text>
+      <text x="80" y="288" font-size="11" fill="#5F5E5A">类比：连续 = 温度计（任意值）/ 平滑斜坡；离散 = 楼层（只有 1 楼 2 楼）/ 楼梯</text>
+    </svg>
+    <p class="cap">连续价格有无穷个点，存不下也切不出区间边界；离散化成 tick 后，变成有限整数，能建 mapping 索引、能指定区间。tick 就是离散化的产物。</p>
+  </div>
+
+  <!-- 图3 Q3 tick 与价格 -->
+  <div class="card">
+    <h2>图 3 · tick 与价格的关系<span class="tag">Q3</span></h2>
+    <svg class="svg" viewBox="0 0 680 220" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, 'Segoe UI', Roboto, sans-serif">
+      <rect width="680" height="220" fill="#fcfcfd"/>
+      <text x="340" y="30" text-anchor="middle" font-size="15" font-weight="700" fill="#2C2C2A">p = 1.0001^tick   （每 +1 tick，价格 +0.01%）</text>
+      <line x1="80" y1="110" x2="600" y2="110" stroke="#888780" stroke-width="1.5"/>
+      <g stroke="#888780" stroke-width="1">
+        <line x1="80" y1="104" x2="80" y2="116"/>
+        <line x1="145" y1="104" x2="145" y2="116"/>
+        <line x1="210" y1="104" x2="210" y2="116"/>
+        <line x1="275" y1="104" x2="275" y2="116"/>
+        <line x1="340" y1="100" x2="340" y2="120" stroke="#D85A30" stroke-width="2"/>
+        <line x1="405" y1="104" x2="405" y2="116"/>
+        <line x1="470" y1="104" x2="470" y2="116"/>
+        <line x1="535" y1="104" x2="535" y2="116"/>
+        <line x1="600" y1="104" x2="600" y2="116"/>
+      </g>
+      <g font-size="11" fill="#5F5E5A" text-anchor="middle">
+        <text x="80" y="132">-4</text>
+        <text x="145" y="132">-3</text>
+        <text x="210" y="132">-2</text>
+        <text x="275" y="132">-1</text>
+        <text x="340" y="132" fill="#993C1D" font-weight="700">0</text>
+        <text x="405" y="132">1</text>
+        <text x="470" y="132">2</text>
+        <text x="535" y="132">3</text>
+        <text x="600" y="132">4</text>
+      </g>
+      <g font-size="10" fill="#374151" text-anchor="middle">
+        <text x="80" y="150">0.9996</text>
+        <text x="145" y="150">0.9997</text>
+        <text x="210" y="150">0.9998</text>
+        <text x="275" y="150">0.9999</text>
+        <text x="340" y="150" font-weight="700">1.0</text>
+        <text x="405" y="150">1.0001</text>
+        <text x="470" y="150">1.0002</text>
+        <text x="535" y="150">1.0003</text>
+        <text x="600" y="150">1.0004</text>
+      </g>
+      <text x="340" y="182" text-anchor="middle" font-size="11" fill="#5F5E5A">对数刻度：价格跨越大，但 tick 线性递增，每步等比例 0.01%</text>
+      <text x="340" y="200" text-anchor="middle" font-size="11" fill="#5F5E5A">tick 可为负（价格 &lt; 1）；合约存 sqrtPriceX96 = √p × 2⁹⁶（Q64.96 定点数）</text>
+    </svg>
+    <p class="cap">tick 是价格的对数索引。价格从 0.000001 到 1000000 跨度极大，对数刻度让每跨一格都是等比例的 0.01%，粒度均匀。</p>
+  </div>
+
+  <!-- 图4 Q5/Q6 tick spacing -->
+  <svg viewBox="0 0 680 380" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, 'Segoe UI', Roboto, sans-serif">
+  <rect width="680" height="380" fill="#fcfcfd"/>
+  <text x="340" y="26" text-anchor="middle" font-size="15" font-weight="700" fill="#2C2C2A">费率越高，tick spacing 越大（同样 10% 移动，跨越的 tick 越少 → gas 越省）</text>
+
+  <!-- Row 1: 0.01% spacing 1 -->
+  <text x="20" y="68" font-size="12" font-weight="700" fill="#0C447C">0.01% · spacing 1</text>
+  <text x="620" y="68" text-anchor="end" font-size="11" fill="#5F5E5A">稳定币 USDC/USDT</text>
+  <line x1="170" y1="90" x2="620" y2="90" stroke="#888780" stroke-width="1"/>
+  <g stroke="#378ADD" stroke-width="1">
+    <line x1="170" y1="85" x2="170" y2="95"/><line x1="186" y1="85" x2="186" y2="95"/><line x1="202" y1="85" x2="202" y2="95"/><line x1="218" y1="85" x2="218" y2="95"/><line x1="234" y1="85" x2="234" y2="95"/><line x1="250" y1="85" x2="250" y2="95"/><line x1="266" y1="85" x2="266" y2="95"/><line x1="282" y1="85" x2="282" y2="95"/><line x1="298" y1="85" x2="298" y2="95"/><line x1="314" y1="85" x2="314" y2="95"/><line x1="330" y1="85" x2="330" y2="95"/><line x1="346" y1="85" x2="346" y2="95"/><line x1="362" y1="85" x2="362" y2="95"/><line x1="378" y1="85" x2="378" y2="95"/><line x1="394" y1="85" x2="394" y2="95"/><line x1="410" y1="85" x2="410" y2="95"/><line x1="426" y1="85" x2="426" y2="95"/><line x1="442" y1="85" x2="442" y2="95"/><line x1="458" y1="85" x2="458" y2="95"/><line x1="474" y1="85" x2="474" y2="95"/><line x1="490" y1="85" x2="490" y2="95"/><line x1="506" y1="85" x2="506" y2="95"/><line x1="522" y1="85" x2="522" y2="95"/><line x1="538" y1="85" x2="538" y2="95"/><line x1="554" y1="85" x2="554" y2="95"/><line x1="570" y1="85" x2="570" y2="95"/><line x1="586" y1="85" x2="586" y2="95"/><line x1="602" y1="85" x2="602" y2="95"/><line x1="618" y1="85" x2="618" y2="95"/>
+  </g>
+  <text x="20" y="112" font-size="11" font-weight="700" fill="#A32D2D">10% 移动 ≈ 跨 953 tick</text>
+  <text x="620" y="112" text-anchor="end" font-size="11" fill="#16a34a">LP 要极窄区间 · 愿多花 gas</text>
+
+  <!-- Row 2: 0.05% spacing 10 -->
+  <text x="20" y="148" font-size="12" font-weight="700" fill="#0C447C">0.05% · spacing 10</text>
+  <text x="620" y="148" text-anchor="end" font-size="11" fill="#5F5E5A">紧价资产 ETH/stETH</text>
+  <line x1="170" y1="170" x2="620" y2="170" stroke="#888780" stroke-width="1"/>
+  <g stroke="#378ADD" stroke-width="1.2">
+    <line x1="170" y1="164" x2="170" y2="176"/><line x1="210" y1="164" x2="210" y2="176"/><line x1="250" y1="164" x2="250" y2="176"/><line x1="290" y1="164" x2="290" y2="176"/><line x1="330" y1="164" x2="330" y2="176"/><line x1="370" y1="164" x2="370" y2="176"/><line x1="410" y1="164" x2="410" y2="176"/><line x1="450" y1="164" x2="450" y2="176"/><line x1="490" y1="164" x2="490" y2="176"/><line x1="530" y1="164" x2="530" y2="176"/><line x1="570" y1="164" x2="570" y2="176"/><line x1="610" y1="164" x2="610" y2="176"/>
+  </g>
+  <text x="20" y="192" font-size="11" font-weight="700" fill="#A32D2D">10% 移动 ≈ 跨 95 tick</text>
+  <text x="620" y="192" text-anchor="end" font-size="11" fill="#5F5E5A">中等粒度</text>
+
+  <!-- Row 3: 0.30% spacing 60 -->
+  <text x="20" y="228" font-size="12" font-weight="700" fill="#0C447C">0.30% · spacing 60</text>
+  <text x="620" y="228" text-anchor="end" font-size="11" fill="#5F5E5A">主流对 ETH/USDC</text>
+  <line x1="170" y1="250" x2="620" y2="250" stroke="#888780" stroke-width="1"/>
+  <g stroke="#378ADD" stroke-width="1.4">
+    <line x1="170" y1="243" x2="170" y2="257"/><line x1="245" y1="243" x2="245" y2="257"/><line x1="320" y1="243" x2="320" y2="257"/><line x1="395" y1="243" x2="395" y2="257"/><line x1="470" y1="243" x2="470" y2="257"/><line x1="545" y1="243" x2="545" y2="257"/><line x1="620" y1="243" x2="620" y2="257"/>
+  </g>
+  <text x="20" y="272" font-size="11" font-weight="700" fill="#A32D2D">10% 移动 ≈ 跨 16 tick</text>
+  <text x="620" y="272" text-anchor="end" font-size="11" fill="#5F5E5A">较省 gas</text>
+
+  <!-- Row 4: 1.00% spacing 200 -->
+  <text x="20" y="308" font-size="12" font-weight="700" fill="#0C447C">1.00% · spacing 200</text>
+  <text x="620" y="308" text-anchor="end" font-size="11" fill="#5F5E5A">波动大/长尾</text>
+  <line x1="170" y1="330" x2="620" y2="330" stroke="#888780" stroke-width="1"/>
+  <g stroke="#378ADD" stroke-width="1.6">
+    <line x1="170" y1="322" x2="170" y2="338"/><line x1="320" y1="322" x2="320" y2="338"/><line x1="470" y1="322" x2="470" y2="338"/><line x1="620" y1="322" x2="620" y2="338"/>
+  </g>
+  <text x="20" y="352" font-size="11" font-weight="700" fill="#A32D2D">10% 移动 ≈ 跨 5 tick</text>
+  <text x="620" y="352" text-anchor="end" font-size="11" fill="#16a34a">LP 用宽区间 · 最省 gas</text>
+
+  <text x="340" y="374" text-anchor="middle" font-size="11" fill="#5F5E5A">费率与 spacing 都跟随"资产波动性"：波动小→低费率+细 spacing；波动大→高费率+粗 spacing</text>
+</svg>
+
+
+  <!-- 图5 Q2 L 可加性 -->
+  <div class="card">
+    <h2>图 5 · L 可加性：多个 LP 的流动性在同 tick 上累加<span class="tag">Q2</span></h2>
+    <svg class="svg" viewBox="0 0 680 320" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, 'Segoe UI', Roboto, sans-serif">
+      <rect width="680" height="320" fill="#fcfcfd"/>
+      <text x="340" y="26" text-anchor="middle" font-size="15" font-weight="700" fill="#2C2C2A">不同 LP 选不同区间，重叠处 L 相加</text>
+      <line x1="60" y1="260" x2="620" y2="260" stroke="#888780" stroke-width="1.5"/>
+      <text x="620" y="278" text-anchor="end" font-size="11" fill="#5F5E5A">价格（tick） →</text>
+
+      <!-- LP1 range [tickA, tickC] -->
+      <rect x="140" y="150" width="280" height="110" fill="#B5D4F4" fill-opacity="0.55" stroke="#378ADD" stroke-width="1.2"/>
+      <text x="180" y="170" font-size="11" fill="#0C447C">LP1：L₁（区间 A~C）</text>
+
+      <!-- LP2 range [tickB, tickD] -->
+      <rect x="260" y="180" width="280" height="80" fill="#F5C4B3" fill-opacity="0.55" stroke="#D85A30" stroke-width="1.2"/>
+      <text x="440" y="200" font-size="11" fill="#712B13">LP2：L₂（区间 B~D）</text>
+
+      <!-- overlap -->
+      <rect x="260" y="150" width="160" height="110" fill="#9FE1CB" fill-opacity="0.7" stroke="#1D9E75" stroke-width="1.5"/>
+      <text x="340" y="230" text-anchor="middle" font-size="11" font-weight="700" fill="#085041">重叠区</text>
+      <text x="340" y="246" text-anchor="middle" font-size="11" font-weight="700" fill="#085041">L = L₁ + L₂</text>
+
+      <!-- tick labels -->
+      <g stroke="#888780" stroke-width="1">
+        <line x1="140" y1="256" x2="140" y2="264"/>
+        <line x1="260" y1="256" x2="260" y2="264"/>
+        <line x1="420" y1="256" x2="420" y2="264"/>
+        <line x1="540" y1="256" x2="540" y2="264"/>
+      </g>
+      <g font-size="11" fill="#5F5E5A" text-anchor="middle">
+        <text x="140" y="280">tickA</text>
+        <text x="260" y="280">tickB</text>
+        <text x="420" y="280">tickC</text>
+        <text x="540" y="280">tickD</text>
+      </g>
+      <text x="340" y="306" text-anchor="middle" font-size="11" fill="#5F5E5A">k 不可加（乘积），L 可加 → V3 必须用 L 才能按区间累加流动性</text>
+    </svg>
+    <p class="cap">每个 LP 选自己的 [tickLower, tickUpper]。区间重叠的地方，流动性 L 直接相加。这正是 V3 用 L 不用 k 的原因——L 可加，k 不可加。</p>
+  </div>
+
+  <!-- 图6 Q2 区间累加器（LP 在 tickLower 加 L、tickUpper 减 L） -->
+  <div class="card">
+    <h2>图 6 · 区间累加器：LP 在 tickLower 加 L、tickUpper 减 L<span class="tag">Q2</span></h2>
+    <svg class="svg" viewBox="0 0 680 440" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, 'Segoe UI', Roboto, sans-serif">
+      <rect width="680" height="440" fill="#fcfcfd"/>
+      <text x="340" y="26" text-anchor="middle" font-size="15" font-weight="700" fill="#2C2C2A">区间累加器：LP 在 tickLower 加 L、tickUpper 减 L</text>
+
+      <text x="60" y="52" font-size="12" font-weight="700" fill="#2C2C2A">三个 LP 的区间</text>
+      <rect x="150" y="58" width="280" height="22" fill="#B5D4F4" stroke="#378ADD" stroke-width="1"/>
+      <text x="155" y="73" font-size="11" fill="#0C447C">LP1：L=10，区间 [-2, 2]</text>
+      <rect x="290" y="90" width="210" height="22" fill="#F5C4B3" stroke="#D85A30" stroke-width="1"/>
+      <text x="295" y="105" font-size="11" fill="#712B13">LP2：L=5，区间 [0, 3]</text>
+      <rect x="220" y="122" width="140" height="22" fill="#C0DD97" stroke="#639922" stroke-width="1"/>
+      <text x="225" y="137" font-size="11" fill="#27500A">LP3：L=8，区间 [-1, 1]</text>
+
+      <text x="60" y="172" font-size="12" font-weight="700" fill="#2C2C2A">每个 tick 记的增减 (ΔL)</text>
+      <line x1="80" y1="200" x2="570" y2="200" stroke="#888780" stroke-width="1.5"/>
+      <g stroke="#888780" stroke-width="1">
+        <line x1="80" y1="195" x2="80" y2="205"/>
+        <line x1="150" y1="195" x2="150" y2="205"/>
+        <line x1="220" y1="195" x2="220" y2="205"/>
+        <line x1="290" y1="195" x2="290" y2="205"/>
+        <line x1="360" y1="195" x2="360" y2="205"/>
+        <line x1="430" y1="195" x2="430" y2="205"/>
+        <line x1="500" y1="195" x2="500" y2="205"/>
+        <line x1="570" y1="195" x2="570" y2="205"/>
+      </g>
+      <g font-size="11" fill="#5F5E5A" text-anchor="middle">
+        <text x="80" y="220">-3</text>
+        <text x="150" y="220">-2</text>
+        <text x="220" y="220">-1</text>
+        <text x="290" y="220">0</text>
+        <text x="360" y="220">1</text>
+        <text x="430" y="220">2</text>
+        <text x="500" y="220">3</text>
+        <text x="570" y="220">4</text>
+      </g>
+      <g font-size="11" text-anchor="middle">
+        <text x="150" y="190" fill="#16a34a" font-weight="700">+10</text>
+        <text x="220" y="190" fill="#16a34a" font-weight="700">+8</text>
+        <text x="290" y="190" fill="#16a34a" font-weight="700">+5</text>
+        <text x="360" y="190" fill="#A32D2D" font-weight="700">−8</text>
+        <text x="430" y="190" fill="#A32D2D" font-weight="700">−10</text>
+        <text x="500" y="190" fill="#A32D2D" font-weight="700">−5</text>
+      </g>
+
+      <text x="60" y="248" font-size="12" font-weight="700" fill="#2C2C2A">活跃流动性 L(T) = 前缀和</text>
+      <line x1="80" y1="340" x2="570" y2="340" stroke="#888780" stroke-width="1.5"/>
+      <line x1="80" y1="230" x2="80" y2="340" stroke="#888780" stroke-width="1.5"/>
+      <text x="74" y="234" text-anchor="end" font-size="10" fill="#5F5E5A">L</text>
+
+      <path d="M 80,340 L 150,340 L 150,292 L 220,292 L 220,253.6 L 290,253.6 L 290,229.6 L 360,229.6 L 360,268 L 430,268 L 430,316 L 500,316 L 500,340 L 570,340 L 80,340 Z"
+            fill="#E6F1FB" fill-opacity="0.6"/>
+      <path d="M 80,340 L 150,340 L 150,292 L 220,292 L 220,253.6 L 290,253.6 L 290,229.6 L 360,229.6 L 360,268 L 430,268 L 430,316 L 500,316 L 500,340 L 570,340"
+            fill="none" stroke="#378ADD" stroke-width="2.5" stroke-linejoin="round"/>
+
+      <g font-size="10" fill="#0C447C" text-anchor="middle" font-weight="700">
+        <text x="115" y="335">0</text>
+        <text x="185" y="287">10</text>
+        <text x="255" y="248">18</text>
+        <text x="325" y="224">23</text>
+        <text x="395" y="263">15</text>
+        <text x="465" y="311">5</text>
+        <text x="535" y="335">0</text>
+      </g>
+
+      <defs>
+        <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="#D85A30"/>
+        </marker>
+      </defs>
+      <line x1="100" y1="375" x2="540" y2="375" stroke="#D85A30" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="320" y="370" text-anchor="middle" font-size="11" font-weight="700" fill="#993C1D">swap 推价 →</text>
+      <text x="60" y="398" font-size="11" fill="#16a34a">经过 tickLower（-2/-1/0）→ L 增加</text>
+      <text x="60" y="414" font-size="11" fill="#A32D2D">经过 tickUpper（1/2/3）→ L 减少</text>
+      <text x="340" y="432" text-anchor="middle" font-size="11" fill="#5F5E5A">swap 时维护一个 running L，跨 tick 就 ±ΔL，区间内 L 不变</text>
+    </svg>
+    <p class="cap">LP 存币时只在 tickLower 加 +L、tickUpper 加 −L（差分数组）。活跃流动性 L(T) = 从左到当前 tick 的 ΔL 前缀和（阶梯线）。swap 时维护 running L，跨 tick 就 ±ΔL，区间内 L 不变——成本只和跨过的 tick 数有关，与 LP 总数无关。</p>
+  </div>
+
+  <div class="hint" style="text-align:center; margin-top:24px;">
+    配套文字解答见 <b>V3核心知识6问.md</b> ｜ 认知链：L=√k 可加性 → 集中流动性 → tick 离散化 → 每 tick 存净 L → swap 跨 tick 更新 L → 多档费率+spacing → 仓位 NFT
+  </div>
+</div>
+</body>
+</html>
